@@ -1,0 +1,6 @@
+ts,ip,host,user,type,status,message
+1,1.2.3.4,1,bob,LOGIN,FAIL,x
+abc,1.2.3.4,1,bob,LOGIN,FAIL,x
+5,999.1.1.1,1,bob,LOGIN,FAIL,x
+5,1.1.1.1,1,bob,LOGIN,MAYBE,x
+6,1.1.1.1,1

@@ -1,0 +1,119 @@
+
+==== Scenario 1: normal operation ====
+input: 20468 events in arrival order (shuffled), 20 hosts, mixed attacks injected
+alerts: 35 total (BRUTE_FORCE=9, SUCCESS_AFTER_FAILS=4, SIGNATURE=21, BURST=1)
+ALERT #1  severity=CRITICAL  rule=SUCCESS_AFTER_FAILS  ip=203.0.113.3  host=4
+  reason  : successful login for 'admin' from 203.0.113.3 after 7 failures in 60 s
+  window  : 1735689600 - 1735689640
+  evidence: 1, 4, 8, 15, 21, 24, 31, 37, ...
+ALERT #2  severity=CRITICAL  rule=SUCCESS_AFTER_FAILS  ip=203.0.113.1  host=10
+  reason  : successful login for 'admin' from 203.0.113.1 after 9 failures in 60 s
+  window  : 1735701940 - 1735701980
+  evidence: 6253, 6255, 6258, 6260, 6264, 6267, 6270, 6274, ...
+ALERT #3  severity=CRITICAL  rule=SUCCESS_AFTER_FAILS  ip=203.0.113.7  host=1
+  reason  : successful login for 'admin' from 203.0.113.7 after 6 failures in 60 s
+  window  : 1735722415 - 1735722455
+  evidence: 16789, 16792, 16795, 16799, 16804, 16810, 16818
+ALERT #4  severity=CRITICAL  rule=SUCCESS_AFTER_FAILS  ip=203.0.113.5  host=5
+  reason  : successful login for 'admin' from 203.0.113.5 after 9 failures in 60 s
+  window  : 1735729052 - 1735729092
+  evidence: 20155, 20158, 20163, 20166, 20169, 20171, 20173, 20179, ...
+... 31 more alerts (see export)
+
+==== Scenario 2: capacity / constraint shock ====
+shock: budget 60% -> 25%, analysts 6 -> 2 (18 -> 6 slots), network link capacities halved, 20000-event base load
+
+==== Scenario 3: large-data stress and adversarial inputs ====
+generating 1000000 base events (plus injected attacks)...
+generated 1009529 events
+alerts: 1797 total (BRUTE_FORCE=595, SUCCESS_AFTER_FAILS=200, SIGNATURE=1001, BURST=1)
+ALERT #1  severity=CRITICAL  rule=SUCCESS_AFTER_FAILS  ip=203.0.113.159  host=12
+  reason  : successful login for 'admin' from 203.0.113.159 after 11 failures in 60 s
+  window  : 1735696347 - 1735696387
+  evidence: 3478, 3480, 3483, 3484, 3488, 3491, 3494, 3499, ...
+ALERT #2  severity=CRITICAL  rule=SUCCESS_AFTER_FAILS  ip=203.0.113.119  host=8
+  reason  : successful login for 'admin' from 203.0.113.119 after 12 failures in 60 s
+  window  : 1735701321 - 1735701361
+  evidence: 5970, 5972, 5974, 5977, 5979, 5981, 5985, 5989, ...
+... 1795 more alerts (see export)
+
+task                                 strategy                         time(ms)    peak(KB)        quality  ok  note
+sort events by timestamp             merge sort                          4.031       879.6     20468.0000 yes  stable, 20468 events
+sort events by timestamp             quick sort                          5.549         0.0     20468.0000 yes  random pivot, in place
+threat detection                     rules + index + KMP                 9.857       639.6        35.0000 yes  35 alerts (brute force 9, signature 21)
+timestamp lookup (20000)             binary search iterative             1.882         0.0     20000.0000 yes  20000 found
+timestamp lookup (20000)             binary search recursive             1.763         0.0     20000.0000 yes  20000 found
+signature search (' OR 1=1)          naive                               0.271         0.0         5.0000 yes  5 matches in 303646 chars (pattern 8)
+signature search (' OR 1=1)          Rabin-Karp                          2.330         0.0         5.0000 yes  5 matches in 303646 chars (pattern 8)
+signature search (' OR 1=1)          finite automaton                    0.684         9.0         5.0000 yes  5 matches in 303646 chars (pattern 8)
+signature search (' OR 1=1)          KMP                                 0.269         0.1         5.0000 yes  5 matches in 303646 chars (pattern 8)
+action selection (normal budget)     greedy (value/cost)                 0.003         0.7      1748.0000 yes  value 1748 of optimum 1755 (gap 0.4%), budget 735/1226
+action selection (normal budget)     dynamic programming                 0.049        27.3      1755.0000 yes  exact optimum 1755
+action selection (normal budget)     branch&bound least-cost             0.012         3.8      1755.0000 yes  69 nodes expanded
+attack path entry->critical          Dijkstra (heap)                     0.062        18.8       115.0000 yes  cost 115 over 3 hops
+attack path entry->critical          Bellman-Ford                        0.021         0.0       115.0000 yes  same cost expected
+analyst matching (6x3 slots)         augmenting paths (Kuhn)             0.001         0.4        12.0000 yes  12 alerts, 18 slots, backlog 0
+analyst matching (6x3 slots)         Ford-Fulkerson flow                 0.003         7.1        12.0000 yes  matched 12
+analyst matching (6x3 slots)         Edmonds-Karp flow                   0.004         7.1        12.0000 yes  matched 12
+response task scheduling             interval partitioning               0.005         1.6        11.0000 yes  40 tasks need 11 analysts in parallel
+response task scheduling             activity selection (1 analyst)      0.003         1.4        10.0000 yes  10 of 40 tasks fit one analyst
+infrastructure spanning tree         Prim (heap)                         0.035        15.8      1122.0000 yes  100 nodes, MST weight 1122
+infrastructure spanning tree         Kruskal (union-find)                0.086        23.5      1122.0000 yes  same weight expected
+log compression                      Huffman coding                      5.692      1374.1         0.5790 yes  57.9% of original size
+threat detection (incident load)     rules + index + KMP                10.957       639.6        35.0000 yes  35 alerts must now be triaged with fewer resources
+action selection (60% budget)        greedy (value/cost)                 0.004         0.7      1366.0000 yes  value 1366 of optimum 1388 (gap 1.6%), budget 675/1125
+action selection (60% budget)        dynamic programming                 0.062        25.1      1388.0000 yes  exact optimum 1388
+action selection (60% budget)        branch&bound least-cost             0.016         3.8      1388.0000 yes  61 nodes expanded
+action selection (AFTER: 25% budget) greedy (value/cost)                 0.002         0.7       847.0000 yes  value 847 of optimum 847 (gap 0.0%), budget 281/1125
+action selection (AFTER: 25% budget) dynamic programming                 0.016        10.5       847.0000 yes  exact optimum 847
+action selection (AFTER: 25% budget) branch&bound least-cost             0.006         3.8       847.0000 yes  40 nodes expanded
+action selection (AFTER: 25% budget) branch&bound LIFO                   0.162         3.8       847.0000 yes  4383 nodes expanded
+action selection (AFTER: 25% budget) branch&bound FIFO                   0.075        72.8       847.0000 yes  1330 nodes expanded
+spend exactly the budget             backtracking subset sum             0.001         0.2         1.0000 yes  target 281: exact subset found
+spend exactly the budget             DP (reachable cost)                 0.025         2.2         1.0000 yes  best reachable spend 281 of 281
+analyst matching (before: 18 slots)  augmenting paths (Kuhn)             0.005         0.7        17.0000 yes  24 alerts, 18 slots, backlog 7
+analyst matching (before: 18 slots)  Ford-Fulkerson flow                 0.010        14.2        17.0000 yes  matched 17
+analyst matching (before: 18 slots)  Edmonds-Karp flow                   0.018        14.2        17.0000 yes  matched 17
+analyst matching (AFTER: 6 slots)    augmenting paths (Kuhn)             0.012         0.6         6.0000 yes  24 alerts, 6 slots, backlog 18
+analyst matching (AFTER: 6 slots)    Ford-Fulkerson flow                 0.006         7.1         6.0000 yes  matched 6
+analyst matching (AFTER: 6 slots)    Edmonds-Karp flow                   0.009         7.1         6.0000 yes  matched 6
+network max flow (before)            Ford-Fulkerson (DFS)                0.050         0.1       119.0000 yes  flow 119, 46 augmentations, min-cut 119
+network max flow (before)            Edmonds-Karp (BFS)                  0.013         0.5       119.0000 yes  flow 119, 12 augmentations
+network max flow (AFTER: halved)     Ford-Fulkerson (DFS)                0.039         0.1        44.0000 yes  flow 44, 34 augmentations, min-cut 44
+network max flow (AFTER: halved)     Edmonds-Karp (BFS)                  0.019         0.5        44.0000 yes  flow 44, 12 augmentations
+tasks vs available analysts          interval partitioning               0.009         3.1        10.0000 yes  80 tasks need 10 analysts; only 2 available
+tasks vs available analysts          activity selection x2 analysts      0.012         2.8        33.0000 yes  33 of 80 tasks handled
+tasks vs available analysts          first-come first-served             0.002         0.3        29.0000 yes  29 of 80 handled (greedy-by-finish handles >= this)
+sort (already sorted: adversarial)   merge sort                         12.602      7887.0   1009529.0000 yes  1009529 records
+sort (already sorted: adversarial)   quick sort (random pivot)         323.369         0.0   1009529.0000 yes  3-way partition
+sort (shuffled)                      merge sort                        252.904      7887.0   1009529.0000 yes  1009529 records
+sort (shuffled)                      quick sort (random pivot)         381.008         0.0   1009529.0000 yes  3-way partition
+sort (sorted, 20k: pivot study)      merge sort                          0.185       156.3     20000.0000 yes  20000 records
+sort (sorted, 20k: pivot study)      quick sort (random pivot)           4.087         0.0     20000.0000 yes  3-way partition
+sort (sorted, 20k: pivot study)      quick sort (first pivot)          348.931         0.0     20000.0000 yes  classic version, O(n^2) on sorted input
+threat detection                     rules + index + KMP               671.952     31547.8      1797.0000 yes  1009529 events -> 1797 alerts, 1502382 events/s
+timestamp lookup (200000)            binary search iterative            61.865         0.0    200000.0000 yes  over 1009529 sorted timestamps
+timestamp lookup (200000)            binary search recursive            44.580         0.0    200000.0000 yes  over 1009529 sorted timestamps
+signature search (adversarial a^n)   naive                              43.237         0.0         0.0000 yes  0 matches in 200000 chars (pattern 500)
+signature search (adversarial a^n)   Rabin-Karp                          1.521         0.0         0.0000 yes  0 matches in 200000 chars (pattern 500)
+signature search (adversarial a^n)   finite automaton                    0.567       501.0         0.0000 yes  0 matches in 200000 chars (pattern 500)
+signature search (adversarial a^n)   KMP                                 0.476         3.9         0.0000 yes  0 matches in 200000 chars (pattern 500)
+all-pairs attack paths               Floyd-Warshall                     34.195         0.0        29.0000 yes  300 nodes, 6000 edges, O(n^3)
+all-pairs attack paths               Dijkstra from every node           26.175        93.8        29.0000 yes  O(n (m log n))
+host-to-host matrix product          classical O(n^3)                   13.197         0.0        66.7922 yes  256x256
+host-to-host matrix product          Strassen O(n^2.81)                 11.295      2856.0         0.0000 yes  max error vs classical 4.69e-13 (quality column)
+exact knapsack, correlated items     branch&bound FIFO                   1.728      2304.9       460.0000 yes  47938 nodes
+exact knapsack, correlated items     branch&bound LIFO                  11.313         3.9       460.0000 yes  550762 nodes
+exact knapsack, correlated items     branch&bound least-cost             4.387       144.9       460.0000 yes  32233 nodes
+inspection route (11 hosts)          Held-Karp DP                        0.312       198.0       282.3968 yes  optimal length 282.40
+inspection route (11 hosts)          branch&bound FIFO                  15.424      2304.0       282.3960 yes  37201 nodes
+inspection route (11 hosts)          branch&bound LIFO                   1.764         3.0       282.3960 yes  1684 nodes
+inspection route (11 hosts)          branch&bound least-cost             1.887       288.0       282.3960 yes  4227 nodes
+network max flow (large capacities)  Ford-Fulkerson (DFS)              899.837         0.2   3405286.0000 yes  flow 3405286, 167956 augmentations, min-cut 3405286
+network max flow (large capacities)  Edmonds-Karp (BFS)                  0.203         1.6   3405286.0000 yes  flow 3405286, 24 augmentations
+infrastructure spanning tree         Prim (heap)                        92.016      7861.4    616430.0000 yes  50000 nodes, MST weight 616430
+infrastructure spanning tree         Kruskal (union-find)               79.638     11718.8    616430.0000 yes  same weight expected
+
+75 comparison rows, 0 failed verification
+wrote results CSV: docs/demo_results.csv
+wrote results JSON: docs/demo_results.json
